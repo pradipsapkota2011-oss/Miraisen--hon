@@ -519,3 +519,19 @@ img { max-width: 100%; height: auto; }
   .palette .qbtn { width: 25px; }
   .content { padding: 6px; }
 }
+
+/* Kudamono: keep footer available and preserve full images. */
+#playAudioBtn{border:1px solid #528326;border-radius:5px;background:#6aa72b;color:#fff;font-weight:bold;padding:10px 14px;cursor:pointer}
+#playAudioBtn[hidden],#audioPlayer[hidden]{display:none!important}
+.palette .qbtn.flagged{box-shadow:inset 0 0 0 2px #f0b829}
+#flagBtn[aria-pressed="true"]{background:#f0b829;color:#111}
+.question-panel .image img{object-fit:contain;width:auto;height:auto;max-width:100%}
+@media(max-width:900px){
+  .footer>div:last-child{display:flex;gap:4px;flex-shrink:0;white-space:nowrap}
+  .question-panel .image img{max-height:240px}
+  .resultBody{overflow-wrap:anywhere}
+}
+@media(max-width:600px){ .question-panel .image img{max-height:210px} }
+
+/* Reading notices are larger; keep them proportional, scroll vertically. */
+.reading-content .question-panel .image img{max-height:none;max-width:100%;width:auto;height:auto}
