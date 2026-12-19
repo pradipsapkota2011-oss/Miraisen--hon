@@ -1,7 +1,10 @@
 let userAnswers = [];
+const flaggedQuestions = new Set();
 let currentQuestion = 0;
 let totalSeconds = 60 * 60;
 let submitted = false;
+let timerIntervalId = null;
+const deadline = Date.now() + 60 * 60 * 1000;
 
 // Listening audio control
 let audioPlayCounts = {};
@@ -20,21 +23,8 @@ function setNavigationLock(lock){
   document.getElementById("backBtn").disabled = !canGoBack();
 }
 
-function getLanguageEnglish(q){
-  if(q.type === "double" && q.question){
-    return q.question;
-  }
-  if(q.instruction){
-    return q.instruction;
-  }
-  if(q.question){
-    return q.question;
-  }
-  return "Look at the question and choose the correct answer.";
-}
 
-// Convert question text to a stable form so small spacing / punctuation
-// differences do not break the Nepali translation.
+
 function normalizeLanguageText(text){
   return String(text || "")
     .replace(/<br\s*\/?>/gi, " ")
@@ -61,49 +51,26 @@ function getLanguageNepali(text){
     "How do you write the underlined hiragana word in kanji?": "रेखाङ्कित हिरागाना शब्दलाई कान्जीमा कसरी लेखिन्छ?",
     "Read the dialog and choose the phrase that fits the most.": "संवाद पढेर सबैभन्दा मिल्ने वाक्यांश छान्नुहोस्।",
     "Choose the correct one.": "सही विकल्प छान्नुहोस्।",
-    "次の会話を聞いて、質問に答えてください。": "अर्को संवाद सुनेर प्रश्नहरूको उत्तर दिनुहोस्।",
+    "Listen to the conversation and choose the correct answer. The employees of the company are going to the canteen for lunch and discussing what they are going to eat today.": "संवाद सुनेर सही उत्तर छान्नुहोस्। कम्पनीका कर्मचारीहरू दिउँसोको खाना खान क्यान्टिनमा जाँदैछन् र आज के खाने भनेर छलफल गरिरहेका छन्।",
+    "Two friends are discussing the picnic that will take place next week and what the boy will bring with him?": "दुई साथीहरू अर्को हप्ता हुने पिकनिकबारे छलफल गरिरहेका छन्। केटाले आफूसँग के ल्याउनेछ?",
+    "Listen to the conversation and choose the correct answer. You can hear two friends talking. Why is the girl learning Korean?": "संवाद सुनेर सही उत्तर छान्नुहोस्। तपाईंले दुई साथीहरूको कुराकानी सुन्नुहुनेछ। केटीले किन कोरियन भाषा सिकिरहेकी छिन्?",
+    "Listen to the conversation between a customer and hotel front desk staff. What is the Wi-Fi password?": "ग्राहक र होटलको रिसेप्सनका कर्मचारीबीचको संवाद सुन्नुहोस्। वाइफाइको पासवर्ड के हो?",
+    "Listen to the conversation between a customer who has gone to a store to buy a vacuum cleaner and the shopkeeper. Which vacuum cleaner does the customer buy?": "भ्याकुम क्लिनर किन्न पसलमा गएको ग्राहक र पसलेबीचको संवाद सुन्नुहोस्। ग्राहकले कुन भ्याकुम क्लिनर किन्छ?",
+    "At a clothing store, a customer is talking with a shop assistant. Which coat does the customer buy?": "कपडा पसलमा ग्राहकले पसलका कर्मचारीसँग कुराकानी गरिरहेका छन्। ग्राहकले कुन कोट किन्छ?",
+    "“At the park, people who are cleaning are listening to an announcement.” (a) Where should they put the garbage? (b) Until what time will they clean park?": "पार्कमा सरसफाइ गरिरहेका मानिसहरूले सूचना सुनिरहेका छन्।\n(a) उनीहरूले फोहोर कहाँ राख्नुपर्छ?\n(b) उनीहरूले कति बजेसम्म पार्क सफा गर्नेछन्?",
+    "At the company, two people are talking. (a) Which ballpoint pen will the man buy? (b) How many sheets of paper will he bring?": "कम्पनीमा दुई जना कुराकानी गरिरहेका छन्।\n(a) पुरुषले कुन बलपेन किन्नेछ?\n(b) उसले कति पाना कागज ल्याउनेछ?",
+    "At the company, employees are listening to an announcement from their leader. (a) What will they do first when it becomes 10 o’clock? (b) Where will they have lunch?": "कम्पनीमा कर्मचारीहरूले आफ्ना प्रमुखको सूचना सुनिरहेका छन्।\n(a) १० बजेपछि उनीहरूले सबैभन्दा पहिले के गर्नेछन्?\n(b) उनीहरूले दिउँसोको खाना कहाँ खानेछन्?",
 
-    "Listen to the conversation and choose the correct answer. The employees of the company are going to the canteen for lunch and discussing what they are going to eat today?": "कम्पनीका कर्मचारीहरू दिउँसोको खाना खान क्यान्टिनमा जाँदैछन् र आज के खाने भनेर आपसमा कुराकानी गरिरहेका छन्।",
-    "A company employee is calling the company to explain why he will be late. Why will the man be late?": "कम्पनीको कर्मचारीले आफू किन ढिला हुने हो भनेर कम्पनीमा फोन गरेर बताइरहेको छ। पुरुष किन ढिला हुनेछ?",
-    "Listen to the conversation and choose the correct answer. What will the women borrow?": "संवाद सुनेर सही उत्तर छान्नुहोस्। महिलाले के सापटी लिनेछिन्?",
-    "Listen to the conversation between a customer sending a package at a convenience store and the store staff. When will the parcel delever?": "कन्भिनियन्स स्टोरमा पार्सल पठाउन आएको ग्राहक र स्टाफबीचको संवाद सुन्नुहोस्। पार्सल कहिले पुग्नेछ?",
-    "Kumaru-san is asking Emi-san where it would be better to buy a mobile phone. Where will Emi-san buy the mobile phone?": "कुमारु-सानले एमी-सानलाई मोबाइल फोन कहाँबाट किन्दा राम्रो हुन्छ भनेर सोधिरहेका छन्। एमी-सानले मोबाइल फोन कहाँबाट किन्नेछिन्?",
-    "What will the woman bring?": "महिलाले के ल्याउनेछिन्?",
 
-    "Listen to the conversation between a passenger and a station staff member. (a) What time will the passenger take the train? (b) Which platform will the passenger board the train from?": "यात्री र स्टेशन कर्मचारीबीचको संवाद सुन्नुहोस्।<br>(a) यात्रीले कति बजेको ट्रेन चढ्नेछ?<br>(b) यात्रीले कुन प्लेटफर्मबाट ट्रेन चढ्नेछ?",
-    "You will hear a doctor explaining the medicine and giving advice to a patient. Listen to the conversation and answer the questions below.. (a) How many will he take? (b) What advice does the doctor give the patient?": "डाक्टरले बिरामीलाई औषधिबारे व्याख्या गर्दै सल्लाह दिएको संवाद सुन्नुहोस्।<br>(a) उसले कति वटा औषधि खानेछ?<br>(b) डाक्टरले बिरामीलाई के सल्लाह दिन्छ?",
-    "You will hear a company officer explaining what to do during an earthquake. Listen to the conversation and answer the questions below. (a) What should do during an earthquake? (b) What should you do after the earthquake stops?": "कम्पनीका अधिकारीले भूकम्पको बेला के गर्ने भनेर व्याख्या गरेको सुन्नुहोस्।<br>(a) भूकम्प आउँदा के गर्नुपर्छ?<br>(b) भूकम्प रोकिएपछि के गर्नुपर्छ?"
   };
 
-  return translations[key] || "यो प्रश्न पढेर सही उत्तर छान्नुहोस्।";
+  return translations[key] || "";
 }
 
-// Extra Nepali text for Reading sub-questions that are written in Japanese.
-function getReadingPartsNepali(q){
-  if(!q || q.section !== "Reading") return "";
-
-  const readingTranslations = {
-    "36-37": "(a) के गर्नुभयो?<br>(b) के किन्नुभयो?",
-    "38-39": "(a) कसलाई उपहार दिइयो?<br>(b) उपहार के हो?",
-    "40-41": "(a) कार्यक्रम कहाँ हुन्छ?<br>(b) विद्यार्थीहरूले सबैभन्दा पहिले के गरे?",
-    "42-43": "(a) कहाँ हो?<br>(b) कति पैसा लाग्छ?",
-    "44-45": "(a) कहिले हो?<br>(b) के लिएर जानुपर्छ?",
-    "46-47": "(a) के गरेमा आइसक्रिम पाइन्छ?<br>(b) कहिले देखाउनुपर्छ?"
-  };
-
-  return readingTranslations[String(q.id)] || "";
-}
-
-function getQuestionNepali(q){
-  const englishSource = getLanguageEnglish(q);
-  let nepali = getLanguageNepali(englishSource);
-
-  const readingParts = getReadingPartsNepali(q);
-  if(readingParts){
-    nepali += "<br><br>" + readingParts;
-  }
-
-  return nepali;
+function getEnglishTranslationPairs(q){
+  return [...new Set([q.instruction, q.subtitle, q.question].map(normalizeLanguageText).filter(Boolean))]
+    .map(english => ({english, nepali: getLanguageNepali(english)}))
+    .filter(pair => pair.nepali);
 }
 
 function languageTextToHtml(text){
@@ -123,49 +90,26 @@ function stripHtml(text){
 }
 
 
-function getSectionName(index = currentQuestion){
-  if(index < 16) return "Script and Vocabulary";
-  if(index < 28) return "Conversation and Expression";
-  if(index < 37) return "Listening";
-  return "Reading";
+// Hon contains 16 vocabulary, 12 expression, 9 listening and 6 reading groups.
+const SECTION_RANGES = [
+  {start: 0, end: 16, name: "Script and Vocabulary"},
+  {start: 16, end: 28, name: "Conversation and Expression"},
+  {start: 28, end: 37, name: "Listening"},
+  {start: 37, end: questions.length, name: "Reading"}
+];
+function getSection(index = currentQuestion){
+  return SECTION_RANGES.find(range => index >= range.start && index < range.end);
 }
-
-function getSectionStart(){
-  if(currentQuestion < 16) return 0;
-  if(currentQuestion < 28) return 16;
-  if(currentQuestion < 37) return 28;
-  return 37;
-}
-
-function getSectionEnd(index = currentQuestion){
-  if(index < 16) return 16;
-  if(index < 28) return 28;
-  if(index < 37) return 37;
-  return questions.length;
-}
-
-function getSectionQuestionNumber(){
-  return currentQuestion - getSectionStart() + 1;
-}
-
+function getSectionName(index = currentQuestion){ return getSection(index).name; }
+function getSectionStart(){ return getSection().start; }
+function getSectionEnd(index = currentQuestion){ return getSection(index).end; }
+function getSectionQuestionNumber(){ return currentQuestion - getSectionStart() + 1; }
 function updateSectionHighlight(){
-  document.querySelectorAll(".sec").forEach(sec => 
-    sec.classList.remove("activeSec")
-  );
-
-  if(currentQuestion < 16){
-    document.getElementById("sec1").classList.add("activeSec");
-  }
-  else if(currentQuestion < 28){
-    document.getElementById("sec2").classList.add("activeSec");
-  }
-  else if(currentQuestion < 37){
-    document.getElementById("sec3").classList.add("activeSec");
-  }
-  else{
-    document.getElementById("sec4").classList.add("activeSec");
-  }
+  document.querySelectorAll(".sec").forEach((sec, index) => {
+    sec.classList.toggle("activeSec", SECTION_RANGES[index] === getSection());
+  });
 }
+
 function renderQuestionProgress(){
   const palette = document.getElementById("palette");
   palette.replaceChildren();
@@ -182,6 +126,7 @@ function renderQuestionProgress(){
       palette.querySelector('[aria-current="step"]').focus({ preventScroll: true });
     });
     item.textContent = index - getSectionStart() + 1;
+    item.classList.toggle("flagged", flaggedQuestions.has(index));
     const answer = userAnswers[index];
     const hasAnswer = questions[index].type === "double"
       ? questions[index].parts.some((part, partIndex) => answer?.[partIndex] !== undefined)
@@ -199,6 +144,7 @@ function renderQuestionProgress(){
 
 function loadQuestion(){
   const q = questions[currentQuestion];
+  document.querySelector(".content").classList.toggle("reading-content", getSectionName() === "Reading");
 
   document.getElementById("questionInfo").innerHTML =
     `<b>Question: ${getSectionQuestionNumber()}</b><br><b>Section: ${getSectionName()}</b>`;
@@ -243,6 +189,7 @@ function loadQuestion(){
   if(q.audio){
     audioCurrentKey = String(currentQuestion);
     audioIsPlayingAttempt = false;
+    playButton.textContent = "▶ Play Audio";
     setNavigationLock(false);
 
     audioPlayer.pause();
@@ -258,13 +205,15 @@ function loadQuestion(){
 
     if(played >= 2){
       audioPlayer.controls = false;
+      playButton.hidden = true;
 
       const msg = document.createElement("div");
       msg.id = "audioLimitMsg";
       msg.innerHTML = "<b style='color:red;font-size:16px;'>Audio can be played only 2 times.</b>";
       audioBox.appendChild(msg);
     }else{
-      audioPlayer.controls = true;
+      audioPlayer.controls = false;
+      playButton.hidden = false;
 
       const msg = document.createElement("div");
       msg.id = "audioLimitMsg";
@@ -307,6 +256,7 @@ function loadQuestion(){
 
   updateSectionHighlight();
   renderQuestionProgress();
+  document.getElementById("flagBtn").setAttribute("aria-pressed", String(flaggedQuestions.has(currentQuestion)));
   document.getElementById("backBtn").disabled = !canGoBack();
 }
 
@@ -338,13 +288,7 @@ function loadSingleQuestion(q){
       }
     }
 
-    if(userAnswers[currentQuestion] === index){
-      option.classList.add("selected");
-    }
-
-    option.onclick = function(){
-      selectSingleAnswer(index);
-    };
+    bindAnswerOption(option, index);
 
     container.appendChild(option);
   });
@@ -391,13 +335,7 @@ function loadDialogQuestion(q){
       }
     }
 
-    if(userAnswers[currentQuestion] === index){
-      option.classList.add("selected");
-    }
-
-    option.onclick = function(){
-      selectSingleAnswer(index);
-    };
+    bindAnswerOption(option, index);
 
     container.appendChild(option);
   });
@@ -407,10 +345,6 @@ function loadDoubleQuestion(q){
   const container = document.getElementById("optionContainer");
   container.innerHTML = "";
   container.className = "";
-
-  if(!userAnswers[currentQuestion]){
-    userAnswers[currentQuestion] = {};
-  }
 
   // Passage appears under "Your Language" and above (a)
   // Reading passage font-size is controlled here.
@@ -461,13 +395,7 @@ function loadDoubleQuestion(q){
         }
       }
 
-      if(userAnswers[currentQuestion][partIndex] === optionIndex){
-        option.classList.add("selected");
-      }
-
-      option.onclick = function(){
-        selectDoubleAnswer(partIndex, optionIndex);
-      };
+      bindAnswerOption(option, optionIndex, partIndex);
 
       row.appendChild(option);
     });
@@ -477,18 +405,29 @@ function loadDoubleQuestion(q){
   });
 }
 
-function selectSingleAnswer(index){
-  userAnswers[currentQuestion] = index;
-  loadQuestion();
-}
+function bindAnswerOption(option, optionIndex, partIndex){
+  const questionIndex = currentQuestion;
+  const getSelected = () => partIndex === undefined
+    ? userAnswers[questionIndex]
+    : userAnswers[questionIndex]?.[partIndex];
 
-function selectDoubleAnswer(partIndex, optionIndex){
-  if(!userAnswers[currentQuestion]){
-    userAnswers[currentQuestion] = {};
-  }
+  option.classList.toggle("selected", getSelected() === optionIndex);
 
-  userAnswers[currentQuestion][partIndex] = optionIndex;
-  loadQuestion();
+  option.onclick = () => {
+    if (submitted || questionIndex !== currentQuestion) return;
+
+    const wasSelected = getSelected() === optionIndex;
+    if (partIndex === undefined) {
+      userAnswers[questionIndex] = wasSelected ? undefined : optionIndex;
+    } else {
+      userAnswers[questionIndex] ??= {};
+      userAnswers[questionIndex][partIndex] = wasSelected ? undefined : optionIndex;
+    }
+
+    option.parentElement.querySelector(":scope > .option.selected")?.classList.remove("selected");
+    option.classList.toggle("selected", !wasSelected);
+    renderQuestionProgress();
+  };
 }
 
 function getResultGrade(score){
@@ -536,6 +475,9 @@ function submitTest(){
   if(submitted) return;
   closeSubmitConfirm();
   submitted = true;
+  clearInterval(timerIntervalId);
+  audioCurrentKey = null;
+  document.getElementById("audioPlayer").pause();
 
   const score = getTotalScore();
   const grade = getResultGrade(score);
@@ -576,26 +518,11 @@ function closeResult(){
 }
 
 function openLanguage1(){
-  const q = questions[currentQuestion];
-  const english = languageTextToHtml(getLanguageEnglish(q));
-  const nepali = getQuestionNepali(q);
-
+  const pairs = getEnglishTranslationPairs(questions[currentQuestion]);
   const modal = document.getElementById("langModal1");
-  const table = modal.querySelector("table");
-
-  if(table){
-    table.innerHTML = `
-      <tr>
-        <td><b>English</b></td>
-        <td>${english}</td>
-      </tr>
-      <tr>
-        <td><b>Nepali</b></td>
-        <td>${nepali}</td>
-      </tr>
-    `;
-  }
-
+  modal.querySelector("table").innerHTML = pairs.length
+    ? pairs.map(pair => `<tr><td><b>English</b></td><td>${languageTextToHtml(pair.english)}</td></tr><tr><td><b>Nepali</b></td><td>${languageTextToHtml(pair.nepali)}</td></tr>`).join("")
+    : '<tr><td colspan="2">यस प्रश्नमा अनुवाद गर्नुपर्ने अंग्रेजी निर्देशन छैन। मूल प्रश्न यथावत् छ।</td></tr>';
   modal.style.display = "block";
 }
 
@@ -629,10 +556,7 @@ function showNextSectionConfirm(nextIndex){
   `;
 
   const currentSection = getSectionName();
-  let nextSection = "";
-  if(currentQuestion < 16) nextSection = "Conversation and Expression";
-  else if(currentQuestion < 28) nextSection = "Listening";
-  else if(currentQuestion < 37) nextSection = "Reading";
+  const nextSection = getSectionName(nextIndex);
 
   overlay.innerHTML = `
     <div style="
@@ -738,6 +662,13 @@ document.getElementById("backBtn").onclick = () => {
 };
 
 document.querySelector(".finish").onclick = finishSection;
+document.getElementById("flagBtn").onclick = () => {
+  if(submitted) return;
+  if(flaggedQuestions.has(currentQuestion)) flaggedQuestions.delete(currentQuestion);
+  else flaggedQuestions.add(currentQuestion);
+  document.getElementById("flagBtn").setAttribute("aria-pressed", String(flaggedQuestions.has(currentQuestion)));
+  renderQuestionProgress();
+};
 
 function openSubmitConfirm(){
   const box = document.getElementById("submitConfirmBox");
@@ -755,33 +686,40 @@ function closeSubmitConfirm(){
   }
 }
 function updateTimer(){
-  let minutes = Math.floor(totalSeconds / 60);
-  let seconds = totalSeconds % 60;
-
+  if(submitted) return;
+  totalSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
   document.getElementById("time").innerText =
-    String(minutes).padStart(2,"0") + ":" +
-    String(seconds).padStart(2,"0");
-
-  if(totalSeconds > 0){
-    totalSeconds--;
-  }else{
-    submitTest();
-  }
+    String(minutes).padStart(2,"0") + ":" + String(seconds).padStart(2,"0");
+  if(totalSeconds === 0) submitTest();
 }
-
 
 // Audio play limit + full lock while playing
 const limitedAudioPlayer = document.getElementById("audioPlayer");
+const playButton = document.getElementById("playAudioBtn");
+playButton.onclick = async () => {
+  if(submitted || audioCurrentKey === null || audioPlayingNow || ((audioPlayCounts[audioCurrentKey] || 0) >= 2 && !audioIsPlayingAttempt)) return;
+  try { 
+    if(!audioIsPlayingAttempt) limitedAudioPlayer.currentTime = 0;
+    await limitedAudioPlayer.play();
+  } catch(e) {
+    setNavigationLock(false);
+    const msg = document.getElementById("audioLimitMsg");
+    if(msg) msg.textContent = "Audio could not be played. Please try again.";
+  }
+};
 
 limitedAudioPlayer.addEventListener("play", function(){
   if(audioCurrentKey === null) return;
 
   const played = audioPlayCounts[audioCurrentKey] || 0;
 
-  if(played >= 2){
+  if(played >= 2 && !audioIsPlayingAttempt){
     limitedAudioPlayer.pause();
     limitedAudioPlayer.currentTime = 0;
     limitedAudioPlayer.controls = false;
+  playButton.hidden = true;
     setNavigationLock(false);
     alert("Audio can be played only 2 times.");
     return;
@@ -791,6 +729,7 @@ limitedAudioPlayer.addEventListener("play", function(){
   // This stops students from pausing, replaying, seeking, or pressing buttons.
   setNavigationLock(true);
   limitedAudioPlayer.controls = false;
+  playButton.hidden = true;
 
   if(!audioIsPlayingAttempt){
     audioPlayCounts[audioCurrentKey] = played + 1;
@@ -806,6 +745,7 @@ limitedAudioPlayer.addEventListener("play", function(){
 
 limitedAudioPlayer.addEventListener("ended", function(){
   audioIsPlayingAttempt = false;
+  playButton.textContent = "▶ Play Audio";
   setNavigationLock(false);
 
   if(audioCurrentKey === null) return;
@@ -815,22 +755,34 @@ limitedAudioPlayer.addEventListener("ended", function(){
 
   if(played >= 2){
     limitedAudioPlayer.controls = false;
+  playButton.hidden = true;
     if(msg){
       msg.innerHTML = "<b style='color:red;font-size:16px;'>Audio can be played only 2 times.</b>";
     }
   }else{
-    limitedAudioPlayer.controls = true;
+    limitedAudioPlayer.controls = false;
+    playButton.hidden = false;
     if(msg){
       msg.innerHTML = "<span style='font-size:14px;color:#555;'>Audio plays left: " + (2 - played) + "</span>";
     }
   }
 });
 
-// Prevent seeking/dragging audio progress
-limitedAudioPlayer.addEventListener("seeking", function(){
-  if(audioPlayingNow){
-    limitedAudioPlayer.currentTime = limitedAudioPlayer.currentTime;
-  }
+limitedAudioPlayer.addEventListener("error", function(){
+  if(audioCurrentKey === null || submitted) return;
+  audioIsPlayingAttempt = false;
+  setNavigationLock(false);
+  limitedAudioPlayer.controls = false;
+  playButton.hidden = true;
+  const msg = document.getElementById("audioLimitMsg");
+  if(msg) msg.textContent = "Audio could not be loaded. You may continue.";
+});
+
+limitedAudioPlayer.addEventListener("pause", function(){
+  if(submitted || audioCurrentKey === null || !audioIsPlayingAttempt || limitedAudioPlayer.ended) return;
+  setNavigationLock(false);
+  playButton.hidden = false;
+  playButton.textContent = "Resume Audio";
 });
 
 
@@ -1126,43 +1078,29 @@ function ensureFeedbackStyle(){
 }
 
 function getFeedbackSectionLabel(index){
-  if(index < 12){
+  if(getSectionName(index) === "Script and Vocabulary"){
     return "文字<br>と<br>語彙<br><span>Script<br>and<br>Vocabulary</span>";
   }
-  if(index < 24){
+  if(getSectionName(index) === "Conversation and Expression"){
     return "会話<br>と<br>表現<br><span>Conversation<br>and<br>Expression</span>";
   }
-  if(index < 33){
+  if(getSectionName(index) === "Listening"){
     return "聴解<br><span>Listening<br>Comprehension</span>";
   }
   return "読解<br><span>Reading<br>Comprehension</span>";
 }
 
 function getFeedbackCategoryLabel(q, index, partIndex){
-  if(index < 4){
-    return "語の意味<br><span>Word Meaning</span>";
-  }
-  if(index < 7){
+  const section = getSectionName(index);
+  if(section === "Script and Vocabulary"){
+    const prompt = [q.instruction, q.question].join(" ").toLowerCase();
+    if(prompt.includes("underlined kanji")) return "漢字の読み<br><span>Kanji Reading</span>";
+    if(prompt.includes("kanji")) return "漢字の意味と用法<br><span>Kanji Meaning and Usage</span>";
+    if(prompt.includes("illustration")) return "語の意味<br><span>Word Meaning</span>";
     return "語の用法<br><span>Word Usage</span>";
   }
-  if(index < 11){
-    return "漢字の読み<br><span>Kanji Reading</span>";
-  }
-  if(index < 12){
-    return "漢字の意味と用法<br><span>Kanji Meaning and Usage</span>";
-  }
-  if(index < 24){
-    if(q.section === "Grammar"){
-      return "文法<br><span>Grammar</span>";
-    }
-    return "表現<br><span>Expression</span>";
-  }
-  if(index < 33){
-    if(partIndex !== undefined && partIndex !== null){
-      return "内容理解<br><span>Comprehending Content</span>";
-    }
-    return "内容理解<br><span>Comprehending Content</span>";
-  }
+  if(section === "Conversation and Expression") return q.section === "Grammar" ? "文法<br><span>Grammar</span>" : "表現<br><span>Expression</span>";
+  if(section === "Listening") return "内容理解<br><span>Comprehending Content</span>";
   return "内容理解<br><span>Reading Comprehension</span>";
 }
 
@@ -1329,7 +1267,7 @@ function exitTest(){
 
 loadQuestion();
 updateTimer();
-setInterval(updateTimer, 1000);
+timerIntervalId = setInterval(updateTimer, 1000);
 
 const fullscreenButton = document.getElementById("fullscreenBtn");
 
