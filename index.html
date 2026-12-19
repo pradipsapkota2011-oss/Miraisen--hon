@@ -4,8 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JFT Mock Test</title>
-<link rel="stylesheet" href="style.css">
+<title>Miraisen JFT Mock Test - ほん</title>
+<link rel="stylesheet" href="style.css?v=20261219-hon-1">
 </head>
 
 <body>
@@ -45,7 +45,8 @@
       </div>
 
       <div id="audioBox">
-        <audio id="audioPlayer" controls preload="auto">
+        <button id="playAudioBtn" type="button" hidden>▶ Play Audio</button>
+        <audio id="audioPlayer" preload="auto" hidden>
           <source id="audioSource" src="" type="audio/mpeg">
           Your browser does not support the audio element.
         </audio>
@@ -66,7 +67,7 @@
     <button id="fullscreenBtn" type="button" hidden>Full Screen</button>
   </div>
   <div>
-    <button id="flagBtn">⚑</button>
+    <button id="flagBtn" type="button" aria-label="Flag question" aria-pressed="false">⚑</button>
     <button id="backBtn" type="button" disabled>‹ Back</button>
     <button id="nextBtn">Next ›</button>
   </div>
@@ -124,8 +125,8 @@
 
 </div>
 
-<script src="questions.js"></script>
-<script src="script.js"></script>
+<script src="questions.js?v=20261219-hon-1"></script>
+<script src="script.js?v=20261219-hon-1"></script>
 
 </body>
 </html>
