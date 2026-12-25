@@ -5,7 +5,7 @@ const questions = [
   id: 1,
   section: "Vocabulary",
   instruction: "Look at the illustration and choose the correct word.",
-  image: "Q1.png",
+  image: "Q11.png",
   options: ["ノート", "ほん", "しゃしんしゅう"],
   answer: 1,
   marks: 4
