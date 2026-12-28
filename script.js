@@ -241,55 +241,7 @@ function loadQuestion(){
     imgBox.style.display = "none";
   }
 
-  const audioBox = document.getElementById("audioBox");
-  const audioPlayer = document.getElementById("audioPlayer");
-  const audioSource = document.getElementById("audioSource");
-
-  if(q.audio){
-    audioCurrentKey = String(currentQuestion);
-    audioIsPlayingAttempt = false;
-    setNavigationLock(false);
-
-    audioPlayer.pause();
-    audioPlayer.currentTime = 0;
-    audioSource.src = q.audio;
-    audioPlayer.load();
-    audioBox.style.display = "block";
-
-    const oldMsg = document.getElementById("audioLimitMsg");
-    if(oldMsg) oldMsg.remove();
-
-    const played = audioPlayCounts[audioCurrentKey] || 0;
-
-    if(played >= 2){
-      audioPlayer.controls = false;
-
-      const msg = document.createElement("div");
-      msg.id = "audioLimitMsg";
-      msg.innerHTML = "<b style='color:red;font-size:16px;'>Audio can be played only 2 times.</b>";
-      audioBox.appendChild(msg);
-    }else{
-      audioPlayer.controls = true;
-
-      const msg = document.createElement("div");
-      msg.id = "audioLimitMsg";
-      msg.innerHTML = "<span style='font-size:14px;color:#555;'>Audio plays left: " + (2 - played) + "</span>";
-      audioBox.appendChild(msg);
-    }
-
-  }else{
-    audioCurrentKey = null;
-    audioIsPlayingAttempt = false;
-    setNavigationLock(false);
-
-    audioPlayer.pause();
-    audioSource.src = "";
-    audioPlayer.load();
-    audioBox.style.display = "none";
-
-    const oldMsg = document.getElementById("audioLimitMsg");
-    if(oldMsg) oldMsg.remove();
-  }
+  configureQuestionAudio(q);
 
   const speakerBox = document.getElementById("speakerBox");
   const speakerImg = document.getElementById("speakerImg");
@@ -541,6 +493,8 @@ function submitTest(){
   if(submitted) return;
   closeSubmitConfirm();
   submitted = true;
+  audioPlaybackRun++;
+  limitedAudioPlayer.pause();
 
   const score = getTotalScore();
   const grade = getResultGrade(score);
@@ -775,66 +729,108 @@ function updateTimer(){
 }
 
 
-// Audio play limit + full lock while playing
+// Listening playback: use the visible button and keep native controls hidden.
 const limitedAudioPlayer = document.getElementById("audioPlayer");
+const playAudioButton = document.getElementById("playAudioBtn");
+const limitedAudioSource = document.getElementById("audioSource");
+let audioPlaybackRun = 0;
 
-limitedAudioPlayer.addEventListener("play", function(){
-  if(audioCurrentKey === null) return;
+function updateAudioButton(message){
+  const played = audioCurrentKey === null ? 0 : (audioPlayCounts[audioCurrentKey] || 0);
+  playAudioButton.hidden = audioCurrentKey === null || played >= 2;
+  playAudioButton.disabled = audioPlayingNow || submitted;
+  playAudioButton.textContent = audioPlayingNow ? "Audio is playing..." : "▶ Play Audio";
+  const msg = document.getElementById("audioLimitMsg");
+  if(msg){
+    msg.textContent = message || (played >= 2
+      ? "Audio can be played only 2 times."
+      : "Audio plays left: " + (2 - played));
+  }
+}
 
-  const played = audioPlayCounts[audioCurrentKey] || 0;
+function configureQuestionAudio(q){
+  const key = q.audio ? String(currentQuestion) : null;
+  // Selecting an answer redraws the question. Do not interrupt the same audio.
+  if(key === audioCurrentKey) return;
 
-  if(played >= 2){
-    limitedAudioPlayer.pause();
-    limitedAudioPlayer.currentTime = 0;
-    limitedAudioPlayer.controls = false;
-    setNavigationLock(false);
-    alert("Audio can be played only 2 times.");
+  audioPlaybackRun++;
+  audioCurrentKey = key;
+  audioIsPlayingAttempt = false;
+  limitedAudioPlayer.pause();
+  limitedAudioPlayer.controls = false;
+  limitedAudioPlayer.hidden = true;
+  setNavigationLock(false);
+
+  const box = document.getElementById("audioBox");
+  document.getElementById("audioLimitMsg")?.remove();
+  if(key === null){
+    limitedAudioPlayer.removeAttribute("src");
+    limitedAudioSource.removeAttribute("src");
+    limitedAudioPlayer.load();
+    box.style.display = "none";
+    playAudioButton.hidden = true;
     return;
   }
 
-  // Lock navigation and hide audio controls while audio is playing.
-  // This stops students from pausing, replaying, seeking, or pressing buttons.
+  limitedAudioPlayer.src = q.audio;
+  limitedAudioPlayer.load();
+  box.style.display = "block";
+  const msg = document.createElement("div");
+  msg.id = "audioLimitMsg";
+  msg.style.cssText = "font-size:14px;color:#555;margin-top:8px";
+  msg.setAttribute("role", "status");
+  box.appendChild(msg);
+  updateAudioButton();
+}
+
+function endAudioPlayback(message){
+  if(submitted || audioCurrentKey === null || !audioPlayingNow) return;
+  audioPlaybackRun++;
+  audioIsPlayingAttempt = false;
+  setNavigationLock(false);
+  updateAudioButton(message);
+}
+
+playAudioButton.addEventListener("click", async function(){
+  if(navigationBlocked() || audioCurrentKey === null ||
+      (audioPlayCounts[audioCurrentKey] || 0) >= 2) return;
+
+  const run = ++audioPlaybackRun;
+  audioIsPlayingAttempt = false;
   setNavigationLock(true);
-  limitedAudioPlayer.controls = false;
-
-  if(!audioIsPlayingAttempt){
-    audioPlayCounts[audioCurrentKey] = played + 1;
-    audioIsPlayingAttempt = true;
-
-    const msg = document.getElementById("audioLimitMsg");
-    if(msg){
-      const left = 2 - audioPlayCounts[audioCurrentKey];
-      msg.innerHTML = "<b style='color:#333;font-size:15px;'>Audio is playing. Please wait...</b><br><span style='font-size:14px;color:#555;'>Audio plays left after this: " + left + "</span>";
-    }
+  updateAudioButton("Loading audio. Please wait...");
+  try{
+    limitedAudioPlayer.currentTime = 0;
+    await limitedAudioPlayer.play();
+  }catch(error){
+    if(run !== audioPlaybackRun || submitted) return;
+    endAudioPlayback("Audio could not play. Please try again.");
   }
+});
+
+// Count only when playback actually starts, not when loading fails.
+limitedAudioPlayer.addEventListener("playing", function(){
+  if(submitted || audioCurrentKey === null || !audioPlayingNow || audioIsPlayingAttempt) return;
+  audioIsPlayingAttempt = true;
+  audioPlayCounts[audioCurrentKey] = (audioPlayCounts[audioCurrentKey] || 0) + 1;
+  updateAudioButton("Audio is playing. Please wait... Plays left after this: " +
+    (2 - audioPlayCounts[audioCurrentKey]));
 });
 
 limitedAudioPlayer.addEventListener("ended", function(){
-  audioIsPlayingAttempt = false;
-  setNavigationLock(false);
+  endAudioPlayback();
+});
 
-  if(audioCurrentKey === null) return;
-
-  const played = audioPlayCounts[audioCurrentKey] || 0;
-  const msg = document.getElementById("audioLimitMsg");
-
-  if(played >= 2){
-    limitedAudioPlayer.controls = false;
-    if(msg){
-      msg.innerHTML = "<b style='color:red;font-size:16px;'>Audio can be played only 2 times.</b>";
-    }
-  }else{
-    limitedAudioPlayer.controls = true;
-    if(msg){
-      msg.innerHTML = "<span style='font-size:14px;color:#555;'>Audio plays left: " + (2 - played) + "</span>";
-    }
+limitedAudioPlayer.addEventListener("error", function(){
+  if(audioCurrentKey !== null && audioPlayingNow){
+    endAudioPlayback("Audio could not load. Check your connection and try again.");
   }
 });
 
-// Prevent seeking/dragging audio progress
-limitedAudioPlayer.addEventListener("seeking", function(){
-  if(audioPlayingNow){
-    limitedAudioPlayer.currentTime = limitedAudioPlayer.currentTime;
+limitedAudioPlayer.addEventListener("pause", function(){
+  if(audioIsPlayingAttempt && limitedAudioPlayer.paused && !limitedAudioPlayer.ended &&
+      !submitted && audioPlayingNow){
+    endAudioPlayback("Audio playback was interrupted.");
   }
 });
 
