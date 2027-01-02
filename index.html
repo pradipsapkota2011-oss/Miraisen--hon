@@ -1,16 +1,14 @@
 
 <!DOCTYPE html>
-<html data-miraisen-locked="true">
+<html>
 <head>
-<style>html[data-miraisen-locked] body{display:block!important;min-height:100vh;overflow:auto!important}html[data-miraisen-locked] body > :not(#miraisenDeviceGate){display:none!important}#miraisenDeviceGate{display:block!important;position:fixed;inset:0;z-index:999999;background:white;color:#111;padding:32px;text-align:center;overflow:auto;font:16px Arial,sans-serif}#miraisenDeviceGate a{color:#386d16}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Miraisen JFT Mock Test - ほん</title>
-<link rel="stylesheet" href="style.css?v=20261219-hon-1">
+<title>JFT Mock Test</title>
+<link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-<div id="miraisenDeviceGate"><h2>Miraisen Device Verification</h2><p id="miraisenDeviceStatus">Login र Device जाँच हुँदैछ...</p><a href="https://pradipsapkota2011-oss.github.io/Miraisen--JFT-Mobile-magarimas-set-pradip/login.html">Miraisen Login</a></div>
 
 <div class="top">
   <div id="questionInfo"><b>Question: 1</b><br><b>Section: Script and Vocabulary</b></div>
@@ -47,8 +45,7 @@
       </div>
 
       <div id="audioBox">
-        <button id="playAudioBtn" type="button" hidden>▶ Play Audio</button>
-        <audio id="audioPlayer" preload="auto" hidden>
+        <audio id="audioPlayer" controls preload="auto">
           <source id="audioSource" src="" type="audio/mpeg">
           Your browser does not support the audio element.
         </audio>
@@ -69,7 +66,7 @@
     <button id="fullscreenBtn" type="button" hidden>Full Screen</button>
   </div>
   <div>
-    <button id="flagBtn" type="button" aria-label="Flag question" aria-pressed="false">⚑</button>
+    <button id="flagBtn">⚑</button>
     <button id="backBtn" type="button" disabled>‹ Back</button>
     <button id="nextBtn">Next ›</button>
   </div>
@@ -127,9 +124,8 @@
 
 </div>
 
-<script type="application/x-miraisen" data-miraisen-test-src="questions.js?v=20261219-hon-1"></script>
-<script type="application/x-miraisen" data-miraisen-test-src="script.js?v=20261228-hon-audio-2"></script>
+<script src="questions.js"></script>
+<script src="script.js"></script>
 
-<script type="module" src="https://pradipsapkota2011-oss.github.io/Miraisen--JFT-Mobile-magarimas-set-pradip/device-lock-gate.js?v=20270102-device1"></script>
 </body>
 </html>
